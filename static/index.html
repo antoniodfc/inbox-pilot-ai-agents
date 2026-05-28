@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Agent Fleet — Dashboard</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #0f1117;
+      color: #e2e8f0;
+      min-height: 100vh;
+    }
+
+    header {
+      background: #1a1d2e;
+      border-bottom: 1px solid #2d3148;
+      padding: 16px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    header h1 {
+      font-size: 18px;
+      font-weight: 600;
+      color: #a78bfa;
+    }
+
+    header h1 span { color: #64748b; font-weight: 400; font-size: 14px; margin-left: 8px; }
+
+    .status-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: #22c55e;
+      display: inline-block;
+      margin-right: 6px;
+      animation: pulse 2s infinite;
+    }
+
+    .status-dot.offline { background: #ef4444; animation: none; }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      font-size: 13px;
+      color: #64748b;
+    }
+
+    .refresh-btn {
+      background: #1e2035;
+      border: 1px solid #2d3148;
+      color: #94a3b8;
+      padding: 6px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 12px;
+    }
+
+    .refresh-btn:hover { background: #252840; color: #e2e8f0; }
+
+    main { padding: 24px; max-width: 960px; margin: 0 auto; }
+
+    /* Stats */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      margin-bottom: 32px;
+    }
+
+    .stat-card {
+      background: #1a1d2e;
+      border: 1px solid #2d3148;
+      border-radius: 10px;
+      padding: 20px;
+    }
+
+    .stat-label { font-size: 12px; color: #64748b; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 8px; }
+    .stat-value { font-size: 28px; font-weight: 700; color: #e2e8f0; }
+    .stat-value.accent { color: #a78bfa; }
+    .stat-sub { font-size: 12px; color: #475569; margin-top: 4px; }
+
+    /* Section */
+    .section-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: #94a3b8;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 16px;
+    }
+
+    /* Draft cards */
+    .drafts-empty {
+      background: #1a1d2e;
+      border: 1px dashed #2d3148;
+      border-radius: 10px;
+      padding: 40px;
+      text-align: center;
+      color: #475569;
+      font-size: 14px;
+    }
+
+    .draft-card {
+      background: #1a1d2e;
+      border: 1px solid #2d3148;
+      border-radius: 10px;
+      margin-bottom: 16px;
+      overflow: hidden;
+    }
+
+    .draft-header {
+      padding: 16px 20px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .draft-meta { flex: 1; min-width: 0; }
+    .draft-from { font-size: 14px; font-weight: 600; color: #e2e8f0; }
+    .draft-addr { font-size: 12px; color: #64748b; margin-top: 2px; }
+    .draft-subject { font-size: 13px; color: #94a3b8; margin-top: 6px; }
+
+    .category-badge {
+      font-size: 11px;
+      padding: 3px 10px;
+      border-radius: 99px;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+
+    .cat-job_offer    { background: #1e3a5f; color: #60a5fa; }
+    .cat-client_request { background: #1a3a2a; color: #4ade80; }
+    .cat-follow_up    { background: #3a2a1a; color: #fb923c; }
+    .cat-important    { background: #3a1a1a; color: #f87171; }
+
+    .draft-body {
+      padding: 0 20px 16px;
+      border-top: 1px solid #2d3148;
+    }
+
+    .draft-body-label {
+      font-size: 11px;
+      color: #475569;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 12px 0 8px;
+    }
+
+    .draft-body-subject {
+      font-size: 13px;
+      font-weight: 600;
+      color: #a78bfa;
+      margin-bottom: 8px;
+    }
+
+    .draft-body-text {
+      font-size: 13px;
+      color: #94a3b8;
+      line-height: 1.6;
+      white-space: pre-wrap;
+      max-height: 200px;
+      overflow-y: auto;
+    }
+
+    .draft-actions {
+      padding: 12px 20px;
+      border-top: 1px solid #2d3148;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .btn {
+      padding: 8px 16px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      border: none;
+      transition: opacity 0.15s;
+    }
+
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn:hover:not(:disabled) { opacity: 0.85; }
+
+    .btn-approve { background: #166534; color: #4ade80; }
+    .btn-reject  { background: #3a1a1a; color: #f87171; }
+    .btn-edit    { background: #1e2035; color: #94a3b8; border: 1px solid #2d3148; }
+
+    .edit-form {
+      display: none;
+      padding: 12px 20px;
+      border-top: 1px solid #2d3148;
+      gap: 8px;
+    }
+
+    .edit-form.open { display: flex; }
+
+    .edit-input {
+      flex: 1;
+      background: #0f1117;
+      border: 1px solid #2d3148;
+      border-radius: 6px;
+      color: #e2e8f0;
+      padding: 8px 12px;
+      font-size: 13px;
+      outline: none;
+    }
+
+    .edit-input:focus { border-color: #a78bfa; }
+
+    .btn-send-edit { background: #4c1d95; color: #c4b5fd; }
+
+    /* History */
+    .history-section { margin-top: 40px; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    th {
+      text-align: left;
+      padding: 10px 12px;
+      color: #475569;
+      font-weight: 500;
+      border-bottom: 1px solid #2d3148;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    td {
+      padding: 12px;
+      border-bottom: 1px solid #1e2035;
+      color: #94a3b8;
+    }
+
+    tr:last-child td { border-bottom: none; }
+
+    .status-sent     { color: #4ade80; }
+    .status-rejected { color: #f87171; }
+    .status-failed   { color: #fb923c; }
+
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: #1a1d2e;
+      border: 1px solid #2d3148;
+      border-radius: 8px;
+      padding: 12px 20px;
+      font-size: 13px;
+      color: #e2e8f0;
+      opacity: 0;
+      transform: translateY(8px);
+      transition: all 0.2s;
+      pointer-events: none;
+    }
+
+    .toast.show { opacity: 1; transform: translateY(0); }
+    .toast.success { border-color: #166534; color: #4ade80; }
+    .toast.error   { border-color: #7f1d1d; color: #f87171; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>🤖 Agent Fleet <span>Dashboard</span></h1>
+  <div class="header-right">
+    <span id="status-indicator"><span class="status-dot offline"></span>Connexion...</span>
+    <span id="last-refresh" style="font-size:12px;"></span>
+    <button class="refresh-btn" onclick="refresh()">↻ Rafraîchir</button>
+  </div>
+</header>
+
+<main>
+  <div class="stats">
+    <div class="stat-card">
+      <div class="stat-label">En attente</div>
+      <div class="stat-value accent" id="stat-pending">—</div>
+      <div class="stat-sub">brouillons à valider</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Dernier UID détecté</div>
+      <div class="stat-value" id="stat-uid">—</div>
+      <div class="stat-sub">Gmail IMAP</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Statut agent</div>
+      <div class="stat-value" id="stat-running" style="font-size:16px;margin-top:4px;">—</div>
+      <div class="stat-sub">loop principale</div>
+    </div>
+  </div>
+
+  <div class="section-title">Brouillons en attente</div>
+  <div id="drafts-container">
+    <div class="drafts-empty">Chargement...</div>
+  </div>
+
+  <div class="history-section">
+    <div class="section-title">Historique</div>
+    <div id="history-container">
+      <div class="drafts-empty">Chargement...</div>
+    </div>
+  </div>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  const CAT_LABELS = {
+    job_offer: 'Mission freelance',
+    client_request: 'Client',
+    follow_up: 'Relance',
+    important: 'Important',
+  };
+
+  function showToast(msg, type = '') {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.className = 'toast show ' + type;
+    setTimeout(() => t.className = 'toast', 3000);
+  }
+
+  async function api(path, method = 'GET', body = null) {
+    const opts = { method, headers: { 'Content-Type': 'application/json' } };
+    if (body) opts.body = JSON.stringify(body);
+    const res = await fetch(path, opts);
+    if (!res.ok) throw new Error(await res.text());
+    return res.json();
+  }
+
+  async function loadStatus() {
+    try {
+      const s = await api('/api/status');
+      document.getElementById('stat-pending').textContent = s.pending_drafts;
+      document.getElementById('stat-uid').textContent = s.last_seen_uid ?? '—';
+      document.getElementById('stat-running').textContent = s.running ? '✅ Actif' : '⛔ Arrêté';
+      const dot = document.querySelector('.status-dot');
+      dot.className = 'status-dot' + (s.running ? '' : ' offline');
+      document.getElementById('status-indicator').innerHTML =
+        `<span class="status-dot${s.running ? '' : ' offline'}"></span>${s.running ? 'En ligne' : 'Hors ligne'}`;
+    } catch (e) {
+      document.getElementById('status-indicator').innerHTML =
+        '<span class="status-dot offline"></span>Erreur API';
+    }
+  }
+
+  async function loadDrafts() {
+    const container = document.getElementById('drafts-container');
+    try {
+      const { drafts } = await api('/api/drafts');
+      if (!drafts.length) {
+        container.innerHTML = '<div class="drafts-empty">✅ Aucun brouillon en attente</div>';
+        return;
+      }
+      container.innerHTML = drafts.map(d => `
+        <div class="draft-card" id="card-${d.id}">
+          <div class="draft-header">
+            <div class="draft-meta">
+              <div class="draft-from">${esc(d.from_name)}</div>
+              <div class="draft-addr">${esc(d.from_addr)}</div>
+              <div class="draft-subject">📩 ${esc(d.subject_original)}</div>
+            </div>
+            <span class="category-badge cat-${d.category}">${CAT_LABELS[d.category] ?? d.category}</span>
+          </div>
+          <div class="draft-body">
+            <div class="draft-body-label">Réponse proposée</div>
+            <div class="draft-body-subject">Objet : ${esc(d.subject_reply)}</div>
+            <div class="draft-body-text" id="body-${d.id}">${esc(d.body)}</div>
+          </div>
+          <div class="draft-actions">
+            <button class="btn btn-approve" onclick="approve('${d.id}')">✅ Envoyer</button>
+            <button class="btn btn-edit"    onclick="toggleEdit('${d.id}')">✏️ Modifier</button>
+            <button class="btn btn-reject"  onclick="reject('${d.id}')">❌ Ignorer</button>
+            <span style="margin-left:auto;font-size:11px;color:#475569;">→ ${esc(d.to_addr)}</span>
+          </div>
+          <div class="edit-form" id="edit-${d.id}">
+            <input class="edit-input" id="input-${d.id}" placeholder="Ex: plus formel, traduis en anglais, raccourcis..." />
+            <button class="btn btn-send-edit" onclick="submitEdit('${d.id}')">Appliquer</button>
+          </div>
+        </div>
+      `).join('');
+    } catch (e) {
+      container.innerHTML = '<div class="drafts-empty">Erreur de chargement</div>';
+    }
+  }
+
+  async function loadHistory() {
+    const container = document.getElementById('history-container');
+    try {
+      const { history } = await api('/api/history');
+      if (!history.length) {
+        container.innerHTML = '<div class="drafts-empty">Aucun historique</div>';
+        return;
+      }
+      container.innerHTML = `
+        <table>
+          <thead>
+            <tr>
+              <th>Expéditeur</th>
+              <th>Sujet</th>
+              <th>Catégorie</th>
+              <th>Statut</th>
+              <th>Date</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${history.map(h => `
+              <tr>
+                <td>${esc(h.from_name)}</td>
+                <td>${esc(h.subject)}</td>
+                <td>${h.category}</td>
+                <td class="status-${h.status}">${h.status}</td>
+                <td>${formatDate(h.sent_at ?? h.created_at)}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>`;
+    } catch (e) {
+      container.innerHTML = '<div class="drafts-empty">Erreur de chargement</div>';
+    }
+  }
+
+  async function approve(id) {
+    disableCard(id);
+    try {
+      await api(`/api/drafts/${id}/approve`, 'POST');
+      showToast('Email envoyé !', 'success');
+      document.getElementById('card-' + id)?.remove();
+      await loadStatus();
+    } catch (e) {
+      showToast('Erreur : ' + e.message, 'error');
+      enableCard(id);
+    }
+  }
+
+  async function reject(id) {
+    disableCard(id);
+    try {
+      await api(`/api/drafts/${id}/reject`, 'POST');
+      showToast('Brouillon ignoré', '');
+      document.getElementById('card-' + id)?.remove();
+      await loadStatus();
+    } catch (e) {
+      showToast('Erreur : ' + e.message, 'error');
+      enableCard(id);
+    }
+  }
+
+  function toggleEdit(id) {
+    const form = document.getElementById('edit-' + id);
+    form.classList.toggle('open');
+    if (form.classList.contains('open')) document.getElementById('input-' + id).focus();
+  }
+
+  async function submitEdit(id) {
+    const instructions = document.getElementById('input-' + id).value.trim();
+    if (!instructions) return;
+    disableCard(id);
+    try {
+      const updated = await api(`/api/drafts/${id}/edit`, 'POST', { instructions });
+      document.getElementById('body-' + id).textContent = updated.body;
+      document.getElementById('edit-' + id).classList.remove('open');
+      showToast('Brouillon mis à jour', 'success');
+    } catch (e) {
+      showToast('Erreur : ' + e.message, 'error');
+    }
+    enableCard(id);
+  }
+
+  function disableCard(id) {
+    document.querySelectorAll(`#card-${id} .btn`).forEach(b => b.disabled = true);
+  }
+
+  function enableCard(id) {
+    document.querySelectorAll(`#card-${id} .btn`).forEach(b => b.disabled = false);
+  }
+
+  function esc(s) {
+    return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  function formatDate(iso) {
+    if (!iso) return '—';
+    const d = new Date(iso);
+    return d.toLocaleDateString('fr-FR') + ' ' + d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  }
+
+  async function refresh() {
+    await Promise.all([loadStatus(), loadDrafts(), loadHistory()]);
+    document.getElementById('last-refresh').textContent =
+      'MAJ ' + new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  }
+
+  // Auto-refresh every 30s
+  refresh();
+  setInterval(refresh, 30000);
+</script>
+</body>
+</html>
